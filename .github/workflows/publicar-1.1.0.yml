@@ -1,0 +1,74 @@
+name: publicar-generador-1.1.0 (temporal)
+on:
+  push:
+    paths: [".github/workflows/publicar-1.1.0.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar del espejo temporal y comprobar SHA-256
+        run: |
+          set -e
+          B=https://gc-espejo-c0b11f4954e8.surge.sh
+          mkdir up && cd up
+          for i in $(seq -w 0 13); do curl -fsSL --retry 6 $B/setup.parte$i.bin -o setup.parte$i.bin; done
+          cat > partes.sha256 <<'PARTES'
+          b8ac2ec5e5e75776eabee909e3c60de90ddc2f64fd1c55f6a849c1fc1c923779  setup.parte00.bin
+          8f9ac01d4efd81594071d93f4b8b3f9648a8d16a1a36c5451787f044cc9f9b07  setup.parte01.bin
+          f42c875ee9b9f14a4f9eb8b0d4363788da1361608a398d5f220a60e189678b1d  setup.parte02.bin
+          6eed6905f56823b0e5c12eeaece0c781cf1d1caac5a4ad9768f2dbde2af2b5b2  setup.parte03.bin
+          f633b718d440be8a10182d002b89ed5f585e1e50f2bb0747200261702ff81ad8  setup.parte04.bin
+          2d6fe99d0d80d3c6cf4157855dde882d4bad5dea275e09fc7064517477dd0404  setup.parte05.bin
+          979994a813d9b6c84f0f818ced379efabeed1570d40bce714fb1e20363c530e9  setup.parte06.bin
+          874e48fdcaf7d42dde7803e27190063436a2dafe3c7f77c38784840d2a39e005  setup.parte07.bin
+          26791bf04f71f05bc6e1b534d40b4f8209434991bd47e58ded5f52e2eea0c1f5  setup.parte08.bin
+          f10b03e7dbe8763abeec18620bc2c777150c817e066dc00904e1acafc3e1a126  setup.parte09.bin
+          7adfc00592bdf65352460779f20e2a6cac58742095f75a33dee60d86adb1aafd  setup.parte10.bin
+          7fd25d4780b721892dda501a203e0ead97d5cebead4ee033fd2d281310fbeae9  setup.parte11.bin
+          58395a5f0810c1874fce8d88227df241a47aa7a953bf5b6152ab6f2ef61eadf3  setup.parte12.bin
+          c0414f4e880b4f73ba5b1482a022dd7fb5dcfd13a7bb893c0395f697eb6b0207  setup.parte13.bin
+          PARTES
+          sha256sum -c partes.sha256
+          cat setup.parte*.bin > Generador-Claves-PhotoShop-Setup-1.1.0-x64.exe
+          rm setup.parte*.bin partes.sha256
+          curl -fsSL --retry 6 $B/Generador-Claves-PhotoShop-Setup-1.1.0-x64.exe.blockmap -o Generador-Claves-PhotoShop-Setup-1.1.0-x64.exe.blockmap
+          curl -fsSL --retry 6 $B/latest.yml.txt -o latest.yml
+          cat > SHA256SUMS.txt <<'SUMS'
+          10541ffc844993f0c7b47776040fce5ca2abdcea58c5f1b276d18c5f4d5eee0e  Generador-Claves-PhotoShop-Setup-1.1.0-x64.exe
+          28e6f58a5fab4b09330fd2c30f4780cdab1fda597e74e73418650746d6565369  Generador-Claves-PhotoShop-Setup-1.1.0-x64.exe.blockmap
+          d69baf287aa7e96e3d2672475b3b5375619ec1301ca8c2d1e392f451ecd45b44  latest.yml
+          SUMS
+          sha256sum -c SHA256SUMS.txt
+          ls -l
+      - name: Crear la release v1.1.0 y subir los archivos
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          cd up
+          cat > notas.md <<'NOTAS'
+          Generador de Claves Photo & Shop 1.1.0 · Windows 7 / 8.1 / 10 / 11 de 64 bits.
+
+          **Novedades**
+          - Nuevo producto **Lawyer ES** (claves `LW-…`) con las ediciones Prueba, Estudiante, Despacho y Web (la Web va ligada al correo del usuario).
+          - El par de claves de Lawyer ES se crea en tu PC al abrir la 1.1.0 y se guarda cifrado con tu contraseña maestra.
+          - «Exportar clave pública» (solo la clave pública y su huella) y aviso para exportar una copia de seguridad `.pgkeys` nueva.
+          - Si Windows no tiene la carpeta Documentos o Escritorio, se usa la carpeta personal.
+
+          **Actualizar**: la 1.0.1 se actualiza sola. También puedes instalar encima; se conservan la contraseña maestra, las claves y el historial.
+
+          **Seguridad**: este instalador **no lleva ninguna clave privada**.
+
+          - `Generador-Claves-PhotoShop-Setup-1.1.0-x64.exe`: instalador
+          - `latest.yml` + `.blockmap`: para la actualización automática
+          NOTAS
+          sed -i 's/^          //' notas.md
+          if gh release view v1.1.0 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload v1.1.0 Generador-Claves-PhotoShop-Setup-1.1.0-x64.exe Generador-Claves-PhotoShop-Setup-1.1.0-x64.exe.blockmap latest.yml SHA256SUMS.txt --clobber -R "$GITHUB_REPOSITORY"
+          else
+            gh release create v1.1.0 Generador-Claves-PhotoShop-Setup-1.1.0-x64.exe Generador-Claves-PhotoShop-Setup-1.1.0-x64.exe.blockmap latest.yml SHA256SUMS.txt --title "Generador de Claves Photo & Shop 1.1.0" --notes-file notas.md --latest --target main -R "$GITHUB_REPOSITORY"
+          fi
+          gh release view v1.1.0 -R "$GITHUB_REPOSITORY"
